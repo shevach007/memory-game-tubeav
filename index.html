@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ט"ו באב שמח — משחק זיכרון זוגות (מהיר)</title>
+<style>
+  :root{
+    --pink1:#ff758c; --pink2:#ff7eb3; --glass:#ffffff22; --border:#ffffff3a; --muted:#ffffffcc;
+    --btn1:#ffd1d9; --btn2:#fff0f2; --ok:#8affc1; --card:#ffe6eb;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{font-family:"Heebo","Rubik","Segoe UI",Tahoma,Arial,sans-serif;background:linear-gradient(135deg,var(--pink1),var(--pink2));margin:0;padding:24px 12px;color:#fff;text-align:center}
+  h1{font-size:clamp(28px,6vw,44px);margin:0 0 6px;text-shadow:2px 2px 6px rgba(0,0,0,.25)}
+  .sub{opacity:.9;margin:0 0 14px;font-weight:600}
+
+  .panel{max-width:1080px;margin:0 auto 14px;background:var(--glass);border:1px solid var(--border);padding:14px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+  .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+
+  .name{background:var(--glass);border:1px solid var(--border);color:#fff;border-radius:12px;padding:10px 12px;min-width:160px;font-family:"Heebo","Rubik",inherit;font-weight:800;letter-spacing:.2px}
+  .name::placeholder{color:var(--muted)}
+
+  .btn{background:linear-gradient(45deg,var(--btn1),var(--btn2));color:#7a2d3f;border:none;border-radius:12px;padding:10px 16px;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.18);transition:transform .15s ease,filter .15s ease}
+  .btn:hover{transform:translateY(-1px);filter:brightness(1.04)}
+  .btn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+  .btn-plain{background:#ffffff1f; color:#fff}
+
+  #imageInput{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  .picker{display:inline-flex;gap:10px;align-items:center;background:var(--glass);border:1px solid var(--border);padding:10px 14px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+  #fileinfo{font-weight:800}
+
+  #dropZone{max-width:1080px;margin:12px auto;padding:18px;border:2px dashed #ffffff55;border-radius:14px;background:#ffffff12}
+  #dropZone.drag{background:#ffffff26;border-color:#fff}
+
+  #preview{max-width:1080px;margin:10px auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
+  .thumb{position:relative;aspect-ratio:1/1;background:#ffffff33;border:1px solid #ffffff44;border-radius:12px;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.12);content-visibility:auto;contain-intrinsic-size:72px 72px}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .del{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:10px;padding:2px 6px;font-size:12px;cursor:pointer}
+  .del:hover{background:#000}
+
+  .scorebar{max-width:1080px;margin:10px auto;display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}
+  .badge{background:#00000026;border:1px solid #ffffff30;padding:8px 12px;border-radius:12px;font-weight:900}
+  .turn{box-shadow:0 0 0 2px #fff inset}
+
+  .gamewrap{max-width:1080px;margin:12px auto}
+  #game{display:grid;gap:10px;justify-content:center;margin:10px auto}
+  .card{width:100px;height:100px;background:linear-gradient(145deg,#ffffff,var(--card));border-radius:14px;cursor:pointer;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.12);transition:transform .2s;will-change:transform;transform:translateZ(0);content-visibility:auto;contain-intrinsic-size:100px 100px}
+  .card:hover{transform:scale(1.03)}
+  .card img{width:100%;height:100%;object-fit:cover;display:none;backface-visibility:hidden}
+  .flipped img{display:block;animation:flipIn .35s ease}
+  .matched{outline:3px solid var(--ok); box-shadow:none}
+  @keyframes flipIn{from{transform:rotateY(90deg)}to{transform:rotateY(0)}}
+
+  .dock{display:flex;justify-content:center;gap:10px;align-items:center;margin:6px auto}
+
+  #status{opacity:.95;font-weight:800;margin:8px auto;max-width:1080px}
+
+  .heart{position:fixed;width:14px;height:14px;background:#ff6ea6;transform:rotate(45deg);opacity:.9;pointer-events:none;z-index:60}
+  .heart:before,.heart:after{content:"";position:absolute;width:14px;height:14px;background:#ff6ea6;border-radius:50%}
+  .heart:before{right:-7px}
+  .heart:after{bottom:-7px}
+
+  /* Performance mode */
+  body.performance *{transition:none !important; animation:none !important}
+  body.performance .heart{display:none !important}
+</style>
+</head>
+<body>
+  <h1>💖 ט"ו באב שמח 💖</h1>
+  <p class="sub">משחק זיכרון זוגות — מהיר וחגיגי!</p>
+
+  <div class="panel">
+    <div class="row" style="margin-bottom:10px">
+      <input id="player1" class="name" placeholder="שם שחקן 1" value="שחקן 1" />
+      <input id="player2" class="name" placeholder="שם שחקן 2" value="שחקן 2" />
+      <button id="startBtn" class="btn" disabled>התחל משחק</button>
+      <button id="clearBtn" class="btn btn-plain">נקה הכול</button>
+      <button id="perfToggle" class="btn btn-plain" title="מצב ביצועים">מצב ביצועים: כבוי</button>
+    </div>
+    <div class="row picker">
+      <label for="imageInput" class="btn">📸 בחרי תמונות</label>
+      <input id="imageInput" type="file" multiple accept="image/*" />
+      <span id="fileinfo">לא נבחרו תמונות</span>
+    </div>
+    <div id="status">טיפ: אפשר לבחור או לגרור תמונות. המערכת בונה לוח מתאים לכל מספר (מ־2 תמונות ומעלה).</div>
+  </div>
+
+  <div id="dropZone">⬇️ גררי ושחררי תמונות כאן</div>
+
+  <div id="preview"></div>
+
+  <div class="scorebar">
+    <span class="badge" id="p1Score">שחקן 1: 0</span>
+    <span class="badge" id="p2Score">שחקן 2: 0</span>
+    <span class="badge turn" id="turn">תור: שחקן 1</span>
+  </div>
+
+  <div class="gamewrap">
+    <div id="game"></div>
+    <div class="dock">
+      <button id="nextTurnBtn" class="btn">סיים תור ⏭️</button>
+    </div>
+  </div>
+
+<script>
+// ===== State =====
+let first=null, lock=false, turn=1; let scores={1:0,2:0};
+let pendA=null, pendB=null; // זוג לא תואם שממתין להחזרה בלחיצה
+const images=[]; // מוחזקות כ-Object URLs; נדאג לשחרר ב-revoke
+
+// ===== Els =====
+const upload=document.getElementById('imageInput');
+const fileinfo=document.getElementById('fileinfo');
+const startBtn=document.getElementById('startBtn');
+const clearBtn=document.getElementById('clearBtn');
+const perfToggle=document.getElementById('perfToggle');
+const nextTurnBtn=document.getElementById('nextTurnBtn');
+const preview=document.getElementById('preview');
+const game=document.getElementById('game');
+const dropZone=document.getElementById('dropZone');
+const statusEl=document.getElementById('status');
+const p1=document.getElementById('player1');
+const p2=document.getElementById('player2');
+const p1Score=document.getElementById('p1Score');
+const p2Score=document.getElementById('p2Score');
+const turnEl=document.getElementById('turn');
+
+// ===== Performance helpers =====
+const MAX_HEARTS=40; let liveHearts=0;
+function el(t,c,p={}){return Object.assign(Object.assign(document.createElement(t),{className:c||''}),p)}
+function bestGrid(n){let cols=Math.floor(Math.sqrt(n));while(cols>1 && n%cols!==0) cols--;return [Math.max(cols,1), Math.ceil(n/cols)];}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]= [a[j],a[i]];}return a}
+function updateBoardText(){p1Score.textContent=`${p1.value}: ${scores[1]}`;p2Score.textContent=`${p2.value}: ${scores[2]}`;turnEl.textContent=`תור: ${document.getElementById('player'+turn).value}`}
+function updateStatus(){const c=images.length;fileinfo.textContent=c?`נבחרו ${c} תמונות בסך הכול`:'לא נבחרו תמונות';startBtn.disabled=c<2;if(!c){statusEl.textContent='טיפ: אפשר להתחיל אפילו עם 2 תמונות (4 קלפים).';return;}const total=c*2;const [cols,rows]=bestGrid(total);statusEl.textContent=`סך הכול ${total} קלפים → לוח ${rows}×${cols} (מסודר אוטומטית).`}
+
+// compress to ~480x480 to save memory/GPU
+async function compressImage(file, maxSize=480){
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxSize/Math.max(bitmap.width, bitmap.height));
+  const w = Math.max(1, Math.round(bitmap.width*scale));
+  const h = Math.max(1, Math.round(bitmap.height*scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  const blob = await new Promise(res=> canvas.toBlob(res, 'image/jpeg', 0.85));
+  const url = URL.createObjectURL(blob);
+  return url;
+}
+
+// Hearts
+function heartAt(x,y){
+  if(liveHearts>=MAX_HEARTS || document.body.classList.contains('performance')) return;
+  const h=el('div','heart'); h.style.left=x+'px'; h.style.top=y+'px';
+  const s=.6+Math.random()*1.4; h.style.transform=`translate(50%,-50%) rotate(45deg) scale(${s})`;
+  document.body.appendChild(h); liveHearts++;
+  const dy=60+Math.random()*120, dx=(Math.random()-.5)*120;
+  h.animate([{transform:`translate(50%,-50%) rotate(45deg) scale(${s})`,opacity:.95},{transform:`translate(calc(50% - ${dx}px), calc(-50% - ${dy}px)) rotate(45deg) scale(${s*1.15})`,opacity:0}],{duration:1600+Math.random()*900,easing:'ease-out'}).onfinish=()=>{h.remove(); liveHearts--;};
+}
+function burstHearts(n=12){const cx=innerWidth/2, cy=innerHeight*.7; for(let i=0;i<n;i++) setTimeout(()=>heartAt(cx+(Math.random()-.5)*200,cy+(Math.random()-.5)*80), i*20)}
+
+// ===== Preview (with delete) =====
+async function addFiles(fileList){
+  if(!fileList) return;
+  for(const f of Array.from(fileList)){
+    if(!f.type.startsWith('image/')) continue;
+    const url = await compressImage(f, 480); // downscale for perf
+    images.push(url);
+    const t=el('div','thumb');
+    t.innerHTML = `<img src="${url}" alt="">`;
+    const del=el('button','del',{textContent:'✕',title:'מחיקת תמונה'});
+    del.addEventListener('click',()=>{ const i=images.indexOf(url); if(i>-1) images.splice(i,1); URL.revokeObjectURL(url); t.remove(); updateStatus(); });
+    t.appendChild(del);
+    preview.appendChild(t);
+  }
+  updateStatus();
+}
+
+upload.addEventListener('change', async (e)=>{ await addFiles(e.target.files); upload.value=''; });
+;['dragenter','dragover'].forEach(ev=>dropZone.addEventListener(ev,(e)=>{ e.preventDefault(); dropZone.classList.add('drag'); }));
+;['dragleave','drop'].forEach(ev=>dropZone.addEventListener(ev,(e)=>{ e.preventDefault(); dropZone.classList.remove('drag'); }));
+dropZone.addEventListener('drop', async (e)=>{ await addFiles(e.dataTransfer.files); });
+
+clearBtn.addEventListener('click',()=>{
+  images.forEach(u=> URL.revokeObjectURL(u));
+  images.splice(0,images.length); preview.innerHTML=''; updateStatus(); game.innerHTML=''; scores={1:0,2:0}; updateBoardText();
+});
+
+perfToggle.addEventListener('click',()=>{
+  const on = document.body.classList.toggle('performance');
+  perfToggle.textContent = 'מצב ביצועים: ' + (on? 'פועל' : 'כבוי');
+});
+
+// ===== Game =====
+startBtn.addEventListener('click', startGame);
+nextTurnBtn.addEventListener('click', ()=>{
+  if(pendA && pendB){ // flip back pending mismatch
+    pendA.classList.remove('flipped');
+    pendB.classList.remove('flipped');
+    pendA = pendB = null; lock = false;
+  }
+  turn = (turn===1)?2:1; updateBoardText(); statusEl.textContent='התחל/י תור: הפכי שני קלפים';
+});
+
+function startGame(){
+  if(images.length<2) return;
+  const total = images.length*2;
+  const deck = shuffle([...images, ...images]);
+
+  // Build DOM in batch
+  const frag = document.createDocumentFragment();
+  const [cols] = bestGrid(total);
+  game.style.gridTemplateColumns = `repeat(${cols}, 100px)`;
+  deck.forEach(src=>{
+    const card = el('div','card');
+    const img = new Image();
+    img.decoding = 'async';
+    img.loading = 'lazy';
+    img.src = src;
+    card.appendChild(img);
+    card.addEventListener('click', ()=> flip(card), {passive:true});
+    frag.appendChild(card);
+  });
+  game.innerHTML='';
+  game.appendChild(frag);
+
+  scores={1:0,2:0}; turn=1; updateBoardText(); pendA=pendB=null; first=null; lock=false;
+  statusEl.textContent='התחל/י תור: הפכי שני קלפים';
+}
+
+function flip(card){
+  if(lock || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+  card.classList.add('flipped');
+  if(!first){ first = card; return; }
+  const second = card;
+  if(first.querySelector('img').src === second.querySelector('img').src){
+    first.classList.add('matched');
+    second.classList.add('matched');
+    scores[turn]++;
+    updateBoardText();
+    burstHearts(10);
+    first = null; lock = false;
+    statusEl.textContent = 'יש התאמה! אפשר להמשיך באותו תור או ללחוץ "סיים תור".';
+  } else {
+    pendA = first; pendB = second; first = null; lock = true;
+    statusEl.textContent = 'לא התאמה. לחצו "סיים תור" כדי להחזיר ולעבור תור.';
+  }
+}
+
+// init
+function updateBoardText(){p1Score.textContent=`${p1.value}: ${scores[1]}`; p2Score.textContent=`${p2.value}: ${scores[2]}`; turnEl.textContent=`תור: ${document.getElementById('player'+turn).value}`}
+updateStatus();
+</script>
+</body>
+</html>
